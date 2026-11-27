@@ -5,12 +5,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useLayout } from "@/app/shell/layout";
+import { useUiMode } from "@/app/uiMode";
 import { useModels } from "@/features/chat/models";
 import { useUpdatePreferences } from "@/features/sessions/api";
 import { tourEvents } from "./events";
 import { findTarget } from "./targets";
 import type { TourRequest } from "./store";
-import { afterSkipping, firstStepOf, SESSION_ROUTE, stepIndex, STEPS, type ChapterId, type Step, type TourContext } from "./steps";
+import { afterSkipping, applies, firstStepOf, SESSION_ROUTE, stepIndex, STEPS, type ChapterId, type Step, type TourContext } from "./steps";
 import { TourOverlay, type TourPhase } from "./TourOverlay";
 
 const SEARCH_MS = 3000;
@@ -63,7 +64,7 @@ function useForeignDialog(): Element | null {
           '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="menu"][data-state="open"], [role="listbox"]',
         ),
       ].find(
-        (d) => !d.closest("[data-tour-layer]"),
+        (d) => !d.closest("[data-tour-layer]") && !d.querySelector("#simple-sidebar"), // Simple's drawer is what the tour is showing, not a dialog to stay clear of
       );
       setEl((prev) => (prev === (found ?? null) ? prev : (found ?? null)));
     };
@@ -150,20 +151,25 @@ export function TourRunner({ request, onClose }: { request: TourRequest; onClose
   const [phase, setPhase] = useState<TourPhase>(request.resume ? "resume" : "run");
   const dialog = useForeignDialog();
 
-  const context = useMemo<TourContext>(() => ({ ...ctx, aiConfigured: models.choices.length > 0 }), [ctx, models.choices.length]);
+  const { mode } = useUiMode();
+  const context = useMemo<TourContext>(() => ({ ...ctx, aiConfigured: models.choices.length > 0, uiMode: mode }), [ctx, models.choices.length, mode]);
   const step = STEPS[index];
   const { found, appeared, searching } = useTarget(step);
   const missing = (step.requires ?? []).filter((k) => !context[k]);
 
   // the panel this step needs is closed: teach opening it first (shown instead of the step)
   const layout = useLayout();
-  const homeRightOpen = useHomeRightOpen(step.panel === "home-right");
+  // Simple has one sidebar and no right panels: the session tools live in the sidebar, the tabs on the Tasks page
+  const panel = mode === "simple" ? (step.panel === "right" ? "left" : step.panel === "home-right" ? undefined : step.panel) : step.panel;
+  // Simple's docked sidebar is always there, whatever Ultimate's side-panel state says
+  const leftOpen = mode === "simple" && layout.mode === "docked" && !layout.focus ? true : layout.leftVisible;
+  const homeRightOpen = useHomeRightOpen(panel === "home-right");
   const panelOpen =
-    step.panel === "left" ? layout.leftVisible : step.panel === "right" ? layout.rightVisible : step.panel === "home-right" ? homeRightOpen : true;
-  const gated = !!step.panel && !panelOpen && (!found || !!step.openFirst) && phase === "run" && missing.length === 0;
+    panel === "left" ? leftOpen : panel === "right" ? layout.rightVisible : panel === "home-right" ? homeRightOpen : true;
+  const gated = !!panel && !panelOpen && (!found || !!step.openFirst) && phase === "run" && missing.length === 0;
   const openStep = useMemo<Step | null>(
-    () => (gated && step.panel ? { ...OPEN_PANEL[step.panel], id: `${step.id}#open`, chapter: step.chapter, kind: "do", expression: "instructional" } : null),
-    [gated, step],
+    () => (gated && panel ? { ...OPEN_PANEL[panel], id: `${step.id}#open`, chapter: step.chapter, kind: "do", expression: "instructional" } : null),
+    [gated, step, panel],
   );
   const opener = useTarget(openStep ?? NO_STEP);
 
@@ -191,7 +197,7 @@ export function TourRunner({ request, onClose }: { request: TourRequest; onClose
   const go = useCallback(
     (to: number, dir: 1 | -1 = 1) => {
       let i = to;
-      while (i >= 0 && i < STEPS.length && STEPS[i].skipIf?.(context)) i += dir;
+      while (i >= 0 && i < STEPS.length && !applies(STEPS[i], context)) i += dir;
       if (i >= STEPS.length) {
         save("completed", null);
         onClose();

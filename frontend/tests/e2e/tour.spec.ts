@@ -8,7 +8,7 @@ test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem("uh.
 
 async function setTour(page: Page, status: string) {
   const csrf = (await page.context().cookies()).find((c) => c.name === "uh_csrf")?.value ?? "";
-  const r = await page.request.patch("/api/v1/preferences", { data: { tour: { status, chapter: null } }, headers: { "X-CSRF-Token": csrf } });
+  const r = await page.request.patch("/api/v1/preferences", { data: { uiMode: "ultimate", tour: { status, chapter: null } }, headers: { "X-CSRF-Token": csrf } });
   expect(r.status(), await r.text()).toBe(200);
 }
 

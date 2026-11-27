@@ -37,7 +37,7 @@ function SessionTools({ collapsed, onNavigate }: { collapsed: boolean; onNavigat
   const { rightCard } = useLayout();
   const items = rightCard?.rail?.items ?? [];
   return (
-    <ul className="grid gap-0.5">
+    <ul className="grid gap-0.5" data-tour="session-tools">
       {items.map((item) => {
         const Icon = item.icon;
         const status = item.indicator && item.status ? `, ${item.status}` : "";
@@ -45,6 +45,7 @@ function SessionTools({ collapsed, onNavigate }: { collapsed: boolean; onNavigat
           <li key={item.id}>
             <button
               type="button"
+              data-rail-item={item.id}
               className={cn(ITEM, collapsed && "justify-center px-0")}
               aria-label={collapsed ? `${item.name}${status}` : undefined}
               onClick={() => {

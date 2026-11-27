@@ -14,6 +14,9 @@ const SELECTORS = {
   "home-switch-time": "#home-switch-time",
   "home-switch-graph": "#home-switch-graph",
   // buttons that open a closed panel (Yuii teaches these before the panel's own steps)
+  "simple-sidebar": "#simple-sidebar",
+  "sidebar-tasks": '#simple-sidebar a[href="/tasks"]',
+  "session-tools": '#simple-sidebar [data-tour="session-tools"]',
   "open-left": '#show-side-panel, button[aria-label="Show side panel"]',
   "open-right": "#show-session-panel",
   "open-home-right": "#show-tasks",

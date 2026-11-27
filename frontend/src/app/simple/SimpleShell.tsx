@@ -93,7 +93,7 @@ export function SimpleShell() {
           <SheetContent side="left" showCloseButton={false} onOpenAutoFocus={focusSheet} onCloseAutoFocus={returnFocus(SHOW_LEFT_ID)} className={cn(OVERLAY_CARD, "left-2")} style={{ width: `min(${SIDEBAR_W}, calc(100vw - 1rem))` }}>
             <SheetTitle className="sr-only">Sidebar</SheetTitle>
             <SheetDescription className="sr-only">Calendar, courses, tasks and settings</SheetDescription>
-            <Card as="div" body="fill" className="h-full">
+            <Card as="div" id="simple-sidebar" body="fill" className="h-full">
               <SimpleSidebar onNavigate={() => setOverlay("none")} />
             </Card>
           </SheetContent>

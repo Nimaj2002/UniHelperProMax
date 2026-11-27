@@ -2,6 +2,7 @@
  * 023: Yuii's script. One flat list of steps in chapters (data-model.md "Tour step").
  * "show" steps advance with Next; "do" steps wait for the user's real action.
  */
+import type { UiMode } from "@/app/uiMode";
 import type { Schemas } from "@/lib/api";
 import type { TourEventName } from "./events";
 import { SETTINGS_SECTIONS, type SettingsSection, type TargetId } from "./targets";
@@ -14,6 +15,8 @@ export interface TourContext {
   /** Path of the session workspace the user opened during the tour. */
   sessionPath?: string;
   aiConfigured?: boolean;
+  /** The interface the account uses; steps with `modes` only run in those. */
+  uiMode?: UiMode;
 }
 
 /**
@@ -67,10 +70,12 @@ export interface Step {
   skipIfMissing?: boolean;
   requires?: (keyof TourContext)[];
   skipIf?: (c: TourContext) => boolean;
+  /** Only in these interfaces (default: both). */
+  modes?: UiMode[];
 }
 
-export const CHAPTERS: { id: ChapterId; name: string }[] = [
-  { id: "welcome", name: "Hello & overview" },
+export const CHAPTERS: { id: ChapterId; name: string; /** Menu label in Simple, when it differs. */ simpleName?: string }[] = [
+  { id: "welcome", name: "Hello & overview", simpleName: "Hello & the sidebar" },
   { id: "first_course", name: "Your first course" },
   { id: "first_note", name: "Your first note" },
   { id: "pdf_recording", name: "PDFs & recording" },
@@ -78,6 +83,13 @@ export const CHAPTERS: { id: ChapterId; name: string }[] = [
   { id: "settings", name: "Settings" },
   { id: "goodbye", name: "Goodbye" },
 ];
+
+/** Whether a step runs for this account's interface and context. */
+export const applies = (s: Step, c: TourContext) => !(s.modes && c.uiMode && !s.modes.includes(c.uiMode)) && !s.skipIf?.(c);
+const ULTIMATE: UiMode[] = ["ultimate"];
+const SIMPLE: UiMode[] = ["simple"];
+/** The home right panel's tabs: beside the calendar in Ultimate, on the Tasks page in Simple. */
+const tabsRoute = (c: TourContext) => (c.uiMode === "simple" ? "/tasks" : "/");
 
 export const chapterName = (id: ChapterId) => CHAPTERS.find((c) => c.id === id)?.name ?? id;
 
@@ -87,14 +99,14 @@ const noAi = (c: TourContext) => !c.aiConfigured;
 const hasAi = (c: TourContext) => !!c.aiConfigured;
 /** Show that tab of the home right panel (once the user has opened the panel). */
 const homeTab = (id: string) => [`#home-switch-${id}[data-state="off"]`];
-const sessionTab = (id: string) => [`#session-switch-${id}[data-state="off"]`];
+const sessionTab = (id: string) => [`#session-switch-${id}[data-state="off"]`, `#simple-sidebar [data-rail-item="${id}"]`]; // Ultimate's switch, Simple's sidebar item
 const expand = (section: string) => [`button[aria-controls="panel-section-${section}-body"][aria-expanded="false"]`];
 
 const SETTINGS_LINES: Record<SettingsSection, [string, string]> = {
   ai: ["AI providers", "Plug in an AI provider here and I get a big brain upgrade! Your keys stay locked up safe, promise~"],
   transcription: ["Transcription", "Pick who turns your recordings into text. Lectures → notes, like magic ✨"],
   proxy: ["Proxy", "If your network needs a proxy to reach the AI, set it up here. Totally optional!"],
-  appearance: ["Appearance", "Themes! Light, dark, or make your own. The pink one is mine, hehe."],
+  appearance: ["Appearance", "Themes! Light, dark, or make your own. The pink one is mine, hehe. You can also switch between Simple and Ultimate here."],
   time: ["Study time", "Pomodoro lengths, daily goals and timer style. I'll cheer for every focused minute!"],
   shortcuts: ["Keyboard shortcuts", "Change any shortcut to your liking. Speedy fingers, speedy studying!"],
   "import-export": ["Import & export", "Bring your timetable in from a calendar file, or take it with you."],
@@ -116,6 +128,7 @@ export const STEPS: Step[] = [
   },
   {
     id: "welcome.side-panel",
+    modes: ULTIMATE,
     chapter: "welcome",
     kind: "show",
     route: "/",
@@ -128,6 +141,7 @@ export const STEPS: Step[] = [
   },
   {
     id: "welcome.home",
+    modes: ULTIMATE,
     chapter: "welcome",
     kind: "show",
     target: "home",
@@ -135,6 +149,19 @@ export const STEPS: Step[] = [
     expression: "instructional",
     title: "Home, sweet home",
     text: "Lost? Click here and you're back home in one hop.",
+  },
+  {
+    id: "welcome.sidebar",
+    modes: SIMPLE,
+    chapter: "welcome",
+    kind: "show",
+    route: "/",
+    target: "simple-sidebar",
+    panel: "left",
+    openFirst: true,
+    expression: "instructional",
+    title: "Your sidebar",
+    text: "Calendar, Courses and Tasks are all here, and the app name takes you home. Open a class and its notes, PDFs and tools show up here too!",
   },
   {
     id: "welcome.calendar",
@@ -148,6 +175,7 @@ export const STEPS: Step[] = [
   },
   {
     id: "welcome.right-panel",
+    modes: ULTIMATE,
     chapter: "welcome",
     kind: "show",
     route: "/",
@@ -158,10 +186,22 @@ export const STEPS: Step[] = [
     text: "This side has four little helpers. Switch between them with the buttons at the top. Let me show you each one!",
   },
   {
+    id: "welcome.sidebar-tasks",
+    modes: SIMPLE,
+    chapter: "welcome",
+    kind: "show",
+    route: "/tasks",
+    target: "sidebar-tasks",
+    panel: "left",
+    expression: "tablet",
+    title: "Tasks and friends",
+    text: "The Tasks page has four little helpers. Switch between them with the buttons at the top. Let me show you each one!",
+  },
+  {
     id: "welcome.tasks",
     chapter: "welcome",
     kind: "show",
-    route: "/",
+    route: tabsRoute,
     reveal: homeTab("tasks"),
     target: "home-switch-tasks",
     panel: "home-right",
@@ -173,7 +213,7 @@ export const STEPS: Step[] = [
     id: "welcome.notes",
     chapter: "welcome",
     kind: "show",
-    route: "/",
+    route: tabsRoute,
     reveal: homeTab("notes"),
     target: "home-switch-notes",
     panel: "home-right",
@@ -185,7 +225,7 @@ export const STEPS: Step[] = [
     id: "welcome.time",
     chapter: "welcome",
     kind: "show",
-    route: "/",
+    route: tabsRoute,
     reveal: homeTab("time"),
     target: "home-switch-time",
     panel: "home-right",
@@ -197,7 +237,7 @@ export const STEPS: Step[] = [
     id: "welcome.graph",
     chapter: "welcome",
     kind: "show",
-    route: "/",
+    route: tabsRoute,
     reveal: homeTab("graph"),
     target: "home-switch-graph",
     panel: "home-right",
@@ -376,6 +416,7 @@ export const STEPS: Step[] = [
   },
   {
     id: "pdf_recording.right-panel",
+    modes: ULTIMATE,
     chapter: "pdf_recording",
     kind: "show",
     route: inSession,
@@ -384,6 +425,19 @@ export const STEPS: Step[] = [
     expression: "instructional",
     title: "The right panel",
     text: "Recordings, AI chat, the AI teacher and your study timer all live over here. Let's start with recording!",
+    requires: ["sessionPath"],
+  },
+  {
+    id: "pdf_recording.tools-simple",
+    modes: SIMPLE,
+    chapter: "pdf_recording",
+    kind: "show",
+    route: inSession,
+    target: "session-tools",
+    panel: "left",
+    expression: "instructional",
+    title: "Your session tools",
+    text: "Recordings, AI chat, the AI teacher and your study timer live here in the sidebar. Let's start with recording!",
     requires: ["sessionPath"],
   },
   {
@@ -476,7 +530,7 @@ export const STEPS: Step[] = [
     panel: "right",
     expression: "excited",
     title: "Meet your AI teacher",
-    text: "Your AI teacher explains topics step by step and quizzes you. Click the graduation cap to open it!",
+    text: (c) => `Your AI teacher explains topics step by step and quizzes you. ${c.uiMode === "simple" ? "Click Teacher in the sidebar" : "Click the graduation cap"} to open it!`,
     waitFor: { appears: "teacher-new" },
     requires: ["sessionPath"],
     optional: true,
@@ -590,7 +644,7 @@ export const STEPS: Step[] = [
     target: "tour-button",
     expression: "wink",
     title: "That's the tour!",
-    text: "You can call me back any time with the chicks button, or from Settings → Account. Good luck with your studies!",
+    text: "You can call me back any time with the ? button, or from Settings → Account. Good luck with your studies!",
   },
 ];
 
