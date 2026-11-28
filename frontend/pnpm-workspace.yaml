@@ -1,0 +1,5 @@
+# 024: msw's postinstall would copy its worker into public/ (normal builds); the demo build emits it itself.
+# Must be committed: pnpm 12 fails the install on unreviewed build scripts.
+# WSL perf: set npm_config_virtual_store_dir=$HOME/.cache/unihelper/pnpm-virtual-store in your shell instead of here.
+allowBuilds:
+  msw: false
